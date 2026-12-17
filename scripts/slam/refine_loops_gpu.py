@@ -272,6 +272,11 @@ def main():
         t_fin = (t0_t + torch.einsum('nij,nj->ni', R0_t, xi[:, 0:3])).cpu().numpy()
     T_opt = [csf.make_T(R_fin[k], t_fin[k]) for k in range(N)]
 
+    # A new pass can reject all of the previous run's loops. Match the empty
+    # summary in fuse_slam_trajectory.py instead of retaining stale residuals.
+    if not sel_loops:
+        fmeta.update(loop_closures=0, loop_pos_before_cm=0.0, loop_rot_before_deg=0.0,
+                     loop_pos_after_cm=0.0, loop_rot_after_deg=0.0)
     if sel_loops:
         post_dp = [np.linalg.norm(csf.se3_log_err(e[2], csf.inv_T(T_opt[e[0]]) @ T_opt[e[1]])[:3]) * 100 for e in sel_loops]
         post_da = [np.degrees(np.linalg.norm(csf.se3_log_err(e[2], csf.inv_T(T_opt[e[0]]) @ T_opt[e[1]])[3:6])) for e in sel_loops]
@@ -312,7 +317,7 @@ def main():
         cv2.line(canvas, to_px(p_op[i]), to_px(p_op[i + 1]), (250, 200, 50), 3)
     cv2.circle(canvas, to_px(p_op[0]), 7, (60, 255, 120), -1)
     cv2.circle(canvas, to_px(p_op[-1]), 7, (60, 90, 255), -1)
-    cv2.putText(canvas, f'17.8m Loop-Closed SLAM ({len(sel_loops)} verified loops)', (16, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.62, (240, 240, 240), 2)
+    cv2.putText(canvas, f'Refined SLAM ({len(sel_loops)} verified loops)', (16, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.62, (240, 240, 240), 2)
     if sel_loops:
         cv2.putText(canvas, f'Loop err: {fmeta["loop_pos_before_cm"]:.1f}cm/{fmeta["loop_rot_before_deg"]:.1f}deg -> {fmeta["loop_pos_after_cm"]:.2f}cm/{fmeta["loop_rot_after_deg"]:.2f}deg', (16, 54), cv2.FONT_HERSHEY_SIMPLEX, 0.56, (100, 240, 160), 2)
     cv2.imwrite(os.path.join(args.fusion_dir, 'trajectory_fusion.jpg'), canvas)
